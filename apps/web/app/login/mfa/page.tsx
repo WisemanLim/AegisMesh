@@ -1,5 +1,4 @@
 // SCR-B02 ② 2단계 인증 — 보안 키·패스키(WebAuthn) 우선, 인증 앱 OTP 대체. 실패 5회 → 15분 잠금. 대기 5분.
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Banner } from "@/components/Badges";
@@ -37,7 +36,7 @@ export default async function Mfa() {
         )}
         <ul className="space-y-1 text-xs text-muted">
           <li>{tr(lang, "세션은 이 콘솔의 소유 증명(DPoP) 키에 묶인다 — 토큰만 빼내 쓰면 세션 전체 폐기·사건", "The session is bound to this console's proof-of-possession (DPoP) key — reusing a stolen token revokes every session and opens an incident")}</li>
-          <li><Link className="text-primary" href="/logout">{tr(lang, "처음부터 다시", "Start over")}</Link></li>
+          <li><a className="text-primary" href="/logout">{tr(lang, "처음부터 다시", "Start over")}</a></li>
         </ul>
       </div>
     </main>

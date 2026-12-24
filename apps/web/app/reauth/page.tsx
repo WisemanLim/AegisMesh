@@ -1,5 +1,4 @@
 // SCR-B02 ⑤ 이상 세션 — 새 위치·기기 감지 시 재인증 (MSG-030). 2단계 수단이 있으면 그것으로만, 없으면 비밀번호.
-import Link from "next/link";
 import { Banner } from "@/components/Badges";
 import { PasskeyButton } from "@/components/Passkey";
 import { api, safe } from "@/lib/api";
@@ -42,7 +41,7 @@ export default async function Reauth({ searchParams }: { searchParams: Promise<{
             <button className="btn btn-primary w-full justify-center">{tr(lang, "재인증", "Re-authenticate")}</button>
           </form>
         )}
-        <p className="text-xs text-muted">{tr(lang, "본인이 아니면 로그아웃 — 계정의 다른 세션도 내 세션 관리에서 종료", "Not you? Sign out — and end your other sessions in My sessions")} · <Link className="text-primary" href="/logout">{tr(lang, "로그아웃", "Sign out")}</Link></p>
+        <p className="text-xs text-muted">{tr(lang, "본인이 아니면 로그아웃 — 계정의 다른 세션도 내 세션 관리에서 종료", "Not you? Sign out — and end your other sessions in My sessions")} · <a className="text-primary" href="/logout">{tr(lang, "로그아웃", "Sign out")}</a></p>
       </div>
     </main>
   );

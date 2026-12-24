@@ -27,5 +27,8 @@ async function logout(req: NextRequest, reason: string) {
 }
 
 const lang = (req: NextRequest) => parseLang(req.cookies.get("lang")?.value);
-export const GET = (req: NextRequest) => logout(req, L(lang(req), "세션이 만료되었거나 회수됨 — 다시 로그인"));
+// 미리 가져오기(Next 라우터·브라우저)는 사용자의 이동이 아니다 → 세션·2단계 대기 쿠키를 건드리지 않는다.
+const isPrefetch = (req: NextRequest) => req.headers.has("next-router-prefetch") || !!req.headers.get("sec-purpose")?.includes("prefetch");
+export const GET = (req: NextRequest) => isPrefetch(req) ? new NextResponse(null, { status: 204, headers: { "cache-control": "no-store" } })
+  : logout(req, L(lang(req), "세션이 만료되었거나 회수됨 — 다시 로그인"));
 export const POST = (req: NextRequest) => logout(req, L(lang(req), "로그아웃됨"));

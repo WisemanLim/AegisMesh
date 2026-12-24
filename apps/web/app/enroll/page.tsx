@@ -1,5 +1,4 @@
 // 2단계 인증 등록 강제 (OQ3 결정) — 특권 역할(플랫폼·테넌트 관리자·승인자)·테넌트 전원 강제 정책은 첫 수단을 등록해야 콘솔을 쓴다.
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { Banner } from "@/components/Badges";
 import { PasskeyButton } from "@/components/Passkey";
@@ -43,7 +42,7 @@ export default async function Enroll({ searchParams }: { searchParams: Promise<{
             </form>
           ) : <form action={enrollTotpStart}><input type="hidden" name="next" value={next} /><button className="btn btn-secondary h-8 text-xs" data-testid="enroll-totp-start">{tr(lang, "인증 앱으로 등록", "Use an authenticator app")}</button></form>}
         </div>
-        <p className="text-xs text-muted">{tr(lang, "등록을 마치면 이번 세션이 바로 풀리고, 다음 로그인부터 2단계를 묻는다.", "Once registered this session unlocks immediately; the next sign-in asks for the second factor.")} · <Link className="text-primary" href="/logout">{tr(lang, "로그아웃", "Sign out")}</Link></p>
+        <p className="text-xs text-muted">{tr(lang, "등록을 마치면 이번 세션이 바로 풀리고, 다음 로그인부터 2단계를 묻는다.", "Once registered this session unlocks immediately; the next sign-in asks for the second factor.")} · <a className="text-primary" href="/logout">{tr(lang, "로그아웃", "Sign out")}</a></p>
       </div>
     </main>
   );
