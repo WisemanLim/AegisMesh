@@ -104,7 +104,7 @@ CMD ["python", "/opt/l2/broker.py"]
 # cli: 단일 파일 aegis (PyInstaller onefile, 이 이미지의 OS·아키텍처용 — 리눅스)
 #   make cli  →  dist/aegis-linux-<arch>
 # glibc 호환 범위를 넓히려고 bookworm(glibc 2.36)에서 빌드 — 실행 호스트는 glibc ≥ 2.36
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS cli-build
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS cli-build
 ENV PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy PATH=/opt/venv/bin:$PATH PYTHONPATH=/app
 RUN pip install --no-cache-dir uv==0.12.23 && apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
