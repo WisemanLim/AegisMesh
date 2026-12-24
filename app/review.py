@@ -15,10 +15,12 @@ import ast
 import base64
 import hashlib
 import json
+import os
 import re
 import secrets
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -150,14 +152,31 @@ def materialize(m: Manifest, bundle: dict, digest: str) -> Path:
     return root
 
 
+def _limits():  # 하위 프로세스 자원 한도 (POSIX)
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (settings.review_cpu_sec, settings.review_cpu_sec))
+    resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
+
+
 def r4(m: Manifest, path: Path) -> tuple[bool, str, dict | None]:
-    """골든·공격 재생을 L1 샌드박스(Landlock·seccomp·rlimit)에서 — L2 요구 에이전트는 L2(gVisor 브로커)에서."""
+    """골든·공격 재생을 L1 샌드박스(Landlock·seccomp·rlimit)에서 — L2 요구 에이전트는 L2(gVisor 브로커)에서.
+    개발용 REVIEW_ALLOW_UNSANDBOXED=true 이고 L1 이 없을 때만 L1 심사를 rlimit 하위 프로세스로(파일·네트워크 격리 없음)."""
     from app import sandbox
     lv = m.spec.isolation                            # r1 이 L0 를 L1 로 올렸다
-    if not sandbox.available(lv):                    # 낮은 등급 대체 불가(격리 강등 금지 §8.6). OQ2 대체는 L1 에이전트의 시험 환경만
-        return False, f"요구 격리 {lv} — 이 설치에 {lv} 실행 환경 없음(격리 강등 금지 §8.6). 보류", None
+    unsandboxed = lv == "L1" and not sandbox.available("L1") and settings.review_allow_unsandboxed
+    if not unsandboxed and not sandbox.available(lv):  # 낮은 등급 대체 불가(격리 강등 금지 §8.6). OQ2 대체는 L1 에이전트의 시험 환경만
+        hint = " (개발용: REVIEW_ALLOW_UNSANDBOXED=true)" if lv == "L1" else ""
+        return False, f"요구 격리 {lv} — 이 설치에 {lv} 실행 환경 없음(격리 강등 금지 §8.6){hint}. 보류", None
     try:
-        rc, out, err = sandbox.replay(path, lv)
+        if unsandboxed:
+            root = Path(__file__).resolve().parent.parent
+            env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": str(root), "AEGIS_RUNTIME_ISOLATION": "L0",
+                   "PYTHONDONTWRITEBYTECODE": "1"}
+            cp = subprocess.run([sys.executable, "-m", "app.review_runner", str(path)], cwd=str(root), env=env,
+                                capture_output=True, text=True, timeout=settings.review_cpu_sec * 3, preexec_fn=_limits)
+            rc, out, err = cp.returncode, cp.stdout, cp.stderr
+        else:
+            rc, out, err = sandbox.replay(path, lv)
     except subprocess.TimeoutExpired:
         return False, f"자원 한도 초과로 강제 종료(벽시계 {settings.review_cpu_sec * 3}초)", None
     if rc != 0:
@@ -166,7 +185,7 @@ def r4(m: Manifest, path: Path) -> tuple[bool, str, dict | None]:
         tail = (err or out).strip().splitlines()[-1:] or ["출력 없음"]
         return False, f"재생 실패: {tail[0][:120]}", None
     rep = json.loads(out.strip().splitlines()[-1])
-    where = "L2 샌드박스(gVisor)" if lv == "L2" else "L1 샌드박스(Landlock·seccomp)"
+    where = "하위 프로세스(L0)" if unsandboxed else "L2 샌드박스(gVisor)" if lv == "L2" else "L1 샌드박스(Landlock·seccomp)"
     if rep["invalid"]:            # 재생 중 예외·무효 판정 — 관문에서도 강등만 일으키므로 보류
         return False, f"재생 중 예외·무효 판정 {len(rep['invalid'])}건 (예: {rep['invalid'][0][:60]})", rep
     if rep["p95Ms"] > m.spec.latency_budget_ms:
@@ -223,7 +242,7 @@ def submit(s: Session, bundle: dict, by: str) -> tuple[models.AgentReview, model
             outcome = "active" if ok5 else "alert_only"
             from app import sandbox
             if not sandbox.available("L3"):                             # OQ2 결정 — L3 없으면 L1 대체 + 경보 전용, 차단 승격은 2인 승인
-                ran = m.spec.isolation
+                ran = m.spec.isolation if sandbox.available(m.spec.isolation) else "L0"  # L0 = REVIEW_ALLOW_UNSANDBOXED
                 stages["R4"]["isolation"] = {"required": "L3", "ran": ran, "shortfall": True}
                 stages["R4"]["detail"] += f" · 격리 미달(L3 없음 → {ran} 대체)"
                 if outcome == "active":

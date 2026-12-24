@@ -1,6 +1,6 @@
 # 안전 분류 모델 서버 (Epic 50 · OQ9 · NFR-Q2) — Qwen3Guard-Gen-0.6B (Apache-2.0, 비게이트) 고정 판을 이미지 빌드 때 받는다.
 # 실행 중 네트워크 없음(폐쇄망). 가중치 파일 해시는 /model/SHA256SUMS, 출처는 /model/PROVENANCE.
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 \
  && pip install --no-cache-dir transformers==4.56.2 huggingface_hub==0.35.3 safetensors

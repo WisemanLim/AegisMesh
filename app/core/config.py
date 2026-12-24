@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     worker_interval_sec: int = 30                    # 상시 점검 worker 주기
     registry_dir: str = "/app/data/registry"         # 심사 통과한 서드파티 에이전트 번들 저장
     review_cpu_sec: int = 20                         # 등록 심사 R4 재생 하위 프로세스 CPU 한도
+    review_allow_unsandboxed: bool = False           # L1 이 없는 호스트에서 L0·L1 번들을 rlimit 하위 프로세스로 재생(API 호스트에서 업로드 코드 실행) — 개발용 명시 opt-in
     evidence_retention_days: int = 90                # 증적 온라인 보존(PRD §12.6 기본 90일, regulated-kr 1825일)
     model_egress: str = "deny"                       # 외부 모델 호출 정책(NFR-D5 기본 국내 처리)
     otel_endpoint: str | None = None                 # 관측 수집기(OTLP) — 미설정이면 D10-07 경보

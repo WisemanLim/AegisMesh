@@ -164,3 +164,18 @@ def test_r4_holds_crashing_or_runaway_code(client, free_x10, patch, needle):
     b["files"]["core.py"] = patch(b["files"]["core.py"])
     d = post(client, sign(b)).json()
     assert d["review"]["outcome"] == "review_hold" and needle in d["review"]["stages"]["R4"]["detail"], d["review"]["stages"]
+
+
+def test_r4_refuses_unsandboxed_replay_without_l1(client, free_x10, monkeypatch):
+    """L1 이 없는 호스트 — 업로드 코드를 실행하지 않고 보류, 명시 opt-in 일 때만 rlimit 하위 프로세스."""
+    from app import review, sandbox
+    monkeypatch.setattr(sandbox, "available", lambda level: level == "L0")
+    ran = []
+    real = subprocess.run
+    monkeypatch.setattr(review.subprocess, "run", lambda *a, **k: ran.append(a[0]) or real(*a, **k))
+    d = post(client, sign(base_bundle())).json()
+    assert d["review"]["outcome"] == "review_hold" and "요구 격리 L1" in d["review"]["stages"]["R4"]["detail"] and not ran
+    monkeypatch.setattr(review.settings, "review_allow_unsandboxed", True)
+    d = post(client, sign(base_bundle())).json()
+    assert d["review"]["outcome"] == "alert_only" and "하위 프로세스(L0)" in d["review"]["stages"]["R4"]["detail"]
+    assert any("app.review_runner" in c for c in ran)

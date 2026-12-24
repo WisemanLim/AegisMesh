@@ -7,20 +7,20 @@ ARG FIDO_MDS_SNAPSHOT=2026-10
 ARG GVISOR_RELEASE=20260928.0
 ARG GVISOR_SHA256_X86_64=1f2a732d12072eda6b8a64eccf9829fe9f4a1893d3292a7e8005a82089811d8d
 ARG GVISOR_SHA256_AARCH64=fc23acbf56a98f9e95267eec431870cff9354dca7e0620da48749f881eed85b6
-FROM python:3.12-slim AS base
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy PATH=/opt/venv/bin:$PATH PYTHONPATH=/app
-RUN pip install --no-cache-dir uv
+RUN pip install --no-cache-dir uv==0.12.23
 # SPIRE CLI(Epic 53) — Workload API 로 JWT-SVID 받기(spire-agent)·등록 항목 동기화(spire-server). 고정 판 정적 바이너리
-COPY --from=ghcr.io/spiffe/spire-agent:1.15.3 /opt/spire/bin/spire-agent /usr/local/bin/spire-agent
-COPY --from=ghcr.io/spiffe/spire-server:1.15.3 /opt/spire/bin/spire-server /usr/local/bin/spire-server
+COPY --from=ghcr.io/spiffe/spire-agent:1.15.3@sha256:41b0dcd8b258a69db9e2768292a060766fb76fd866e4bc925849981ea1b825ff /opt/spire/bin/spire-agent /usr/local/bin/spire-agent
+COPY --from=ghcr.io/spiffe/spire-server:1.15.3@sha256:4082f30d3e0ddc4000a171392c4ea174345ee44d161ee917c70b97b2ecfba141 /opt/spire/bin/spire-server /usr/local/bin/spire-server
 WORKDIR /app
 
 # FIDO MDS3 스냅숏(Epic 54) — 보안 키 증명 체인의 근거. 빌드 때 받고(BuildKit 캐시 7일, 받기 실패 시 캐시 사본) FIDO 서명 체인을
 # GlobalSign Root CA - R3(지문 고정)·서명자 이름·CRL 로 검증한다. 검증 실패 = 빌드 실패. 매달 갱신은 FIDO_MDS_SNAPSHOT 을 바꿔 다시 빌드
 FROM base AS mds
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-install-project --no-dev
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-dev
 ARG FIDO_MDS_SNAPSHOT
 ARG FIDO_MDS_TRIES=4
 # 받기 실패(요청 제한 등) 때 FIDO_MDS_OPTIONAL=1 을 명시하면 스냅숏 없이 계속 — 허용목록 테넌트 보안 키 등록은 닫힌 실패(mds_unavailable).
@@ -58,8 +58,8 @@ COPY --from=pins /pins.json /pins.json
 FROM base AS dev
 COPY --from=mds /opt/fido /opt/fido
 COPY --from=geoip /opt/geoip /opt/geoip
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-install-project
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project
 COPY . .
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
@@ -68,8 +68,8 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload
 FROM base AS runtime
 COPY --from=mds /opt/fido /opt/fido
 COPY --from=geoip /opt/geoip /opt/geoip
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-install-project --no-dev
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-dev
 COPY . .
 RUN useradd -r -u 10001 app && mkdir -p /app/data && chown -R app /app/data
 USER app
@@ -79,7 +79,7 @@ ENV WEB_CONCURRENCY=2
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 # gvisor: runsc 고정 판 받기·검증(불일치 = 빌드 실패)
-FROM debian:trixie-slim AS gvisor
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS gvisor
 ARG GVISOR_RELEASE
 ARG GVISOR_SHA256_X86_64
 ARG GVISOR_SHA256_AARCH64
@@ -91,7 +91,7 @@ RUN set -e; A=$(uname -m); case "$A" in x86_64) S=$GVISOR_SHA256_X86_64 ;; aarch
 
 # l2: L2 격리 브로커(Epic 65, compose sandbox-l2) — runsc + 샌드박스 루트 FS(= runtime 이미지 사본, 비밀 없음) + 브로커(표준 라이브러리)
 #   샌드박스는 이 루트 FS 를 읽기 전용 + 1회용 tmpfs 덧씌움으로 본다. 브로커의 /tls·/registry 는 루트 FS 밖이라 보이지 않는다
-FROM python:3.12-slim AS l2
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS l2
 COPY --from=gvisor /opt/gvisor/runsc /usr/local/bin/runsc
 COPY --from=gvisor /opt/gvisor/gvisor-bin /usr/local/bin/gvisor-bin
 COPY --from=runtime / /sandbox-rootfs
@@ -104,12 +104,12 @@ CMD ["python", "/opt/l2/broker.py"]
 # cli: 단일 파일 aegis (PyInstaller onefile, 이 이미지의 OS·아키텍처용 — 리눅스)
 #   make cli  →  dist/aegis-linux-<arch>
 # glibc 호환 범위를 넓히려고 bookworm(glibc 2.36)에서 빌드 — 실행 호스트는 glibc ≥ 2.36
-FROM python:3.12-slim-bookworm AS cli-build
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS cli-build
 ENV PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy PATH=/opt/venv/bin:$PATH PYTHONPATH=/app
-RUN pip install --no-cache-dir uv && apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv==0.12.23 && apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-install-project --no-dev && uv pip install "pyinstaller>=6.10"
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-dev && uv pip install "pyinstaller>=6.10"
 COPY aegis ./aegis
 COPY agents ./agents
 COPY scripts ./scripts

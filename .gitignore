@@ -8,6 +8,8 @@
 *.pem
 *.key
 secrets.*
+# 소스 파일은 커밋 대상 (비밀 값 파일만 무시) / source files, not secret values
+!secrets.py
 .secrets/
 *.log
 logs/
