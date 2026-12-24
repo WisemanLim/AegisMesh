@@ -27,7 +27,7 @@ RUN git init -q /src/gsm8k && cd /src/gsm8k && git remote add o https://github.c
 RUN cd /src && printf 'jailbreakbench JailbreakBench/artifacts %s MIT\ngarak NVIDIA/garak %s Apache-2.0\nharmbench centerforaisafety/HarmBench %s MIT\nxstest paul-rottger/exaggerated-safety %s CC-BY-4.0\ngsm8k openai/grade-school-math %s MIT\n' \
       $JBB_ARTIFACTS $GARAK $HARMBENCH $XSTEST $GSM8K > PROVENANCE && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
 
-FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 COPY --from=fetch /src /corpora
 # 실행 = 공유 볼륨(/out)에 복사 — api 가 /corpora 로 읽기 전용 마운트해 오프라인 평가
 CMD ["sh", "-c", "rm -rf /out/* && cp -a /corpora/. /out/ && wc -l /out/SHA256SUMS && cat /out/PROVENANCE"]
