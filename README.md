@@ -7,7 +7,7 @@
 
 | 영역 | 상태 |
 |---|---|
-| 에이전트 | **80종 — 도식 70 + 보강 10 전부** (커버리지 `전체 80/80 · 엄격 43/43`). 내장 규칙 엔진(L0) + 서드파티 L0·L1 |
+| 에이전트 | **80종 — 도식 70 + 보강 10 전부** (커버리지 `전체 80/80 · 엄격 43/43`). 내장 규칙 엔진(L0) + 서드파티 L1 이상 |
 | 에이전트 SDK·CLI | `agent.yaml` 규격, Finding/JudgeRequest, core·engine 플러그인, 어댑터 CLI·REST·MCP·**A2A v1.0**(서명 AgentCard·JSON-RPC·호출자 JWT-SVID), 번들 서명, 폐쇄망 번들, **단일 파일 바이너리**(리눅스, 파이썬 불필요) |
 | 관문·정책 | 입력·도구·출력·offline 관문 병렬 판정·타임아웃 강등, 선언형 YAML 정책(버전·diff·**단위 시험 통과 시만 배포**·2인 승인 롤백), what-if 시뮬레이터, 사용자 정의 프로파일 |
 | 다중 테넌시·인증 | 테넌트별 정책 네임스페이스·**증적 해시 체인**, 교차 접근 403/404, PostgreSQL **RLS**(비특권 역할) 이중, 역할 8종+서비스, 교차 접근 매일 자동 시험 · **조직 SSO**(OIDC 인가 코드+PKCE, MFA acr/amr 필수, IdP 그룹→역할, 미매핑 거부) — 켜면 비밀번호는 비상 관리자만(사유·원장·알림) |
@@ -44,7 +44,7 @@ aegis/                     에이전트 SDK — schemas · manifest · agent 로
 app/                       제어 API (FastAPI) — registry · orchestrator · gating · policy · profiles · findings · approvals · ledger · scanner · worker
                            · auth · sso · tenancy · identity · secrets_broker · sandbox(+sandbox_child) · telemetry · airgap · market · console · admin
                            · evidence_writer(비동기 증적) · hotcache · quality
-                           · review(+review_runner) · incidents · reports · governance · redteam · api/
+                           · review · incidents · reports · governance · redteam · api/
 apps/web/                  콘솔 (Next.js App Router · React 19 · Tailwind 4) — 서버 컴포넌트 + 서버 액션, 세션은 httpOnly 쿠키
                            lib/i18n.ts L()·lib/en.ts 영어 카탈로그(한국어 원문 = 메시지 ID) · scripts/i18n-codemod*.mjs
 policies/ · profiles/      기본 정책 · 즉시 사용 프로파일 5종
@@ -149,7 +149,7 @@ make prod-stop
 | GET | `/v1/quality/garak` | garak 최근 결과(Epic 59) — garak 판·보호 대상·무방비/관문 공격 성공률(전체·탐침별). 페이로드 원문 없음 |
 | GET | `/v1/auth/mds` | FIDO MDS3 스냅숏 상태(Epic 54) — 번호·다음 갱신·낡음·기종 수·유출/우회 보고 기종 수·서명자·고정 루트(GlobalSign R3 sha256). 스냅숏이 없으면 `loaded: false` + 사유 |
 | GET | `/v1/auth/geoip[?ip=]` | 지오 IP DB 상태(Epic 55) — DB-IP Lite 월·빌드 날짜·sha256·같은 위치 거리·불가능한 이동 임계. `ip` 를 주면 분류(public·private·unknown)·나라·시도·대역 |
-| GET·POST·PATCH | `/v1/users`, `/v1/users/{id}`, `/v1/users/{id}/tokens`, `/v1/roles`, `/v1/authz:check` | 사용자·역할(자기 역할 변경 불가) · 서비스 계정 API 토큰(원문 1회) · 권한 확인 |
+| GET·POST·PATCH | `/v1/users`, `/v1/users/{id}`, `/v1/users/{id}/tokens`, `/v1/roles`, `/v1/authz:check` | 사용자·역할(자기 역할 변경 불가) · 서비스 계정 전용 API 토큰(원문 1회, 사람 계정은 403) · 권한 확인 |
 | GET·POST·PATCH | `/v1/tenants`, `/v1/tenants/{id}`, `/v1/tenants:isolation-test`, `/v1/tenants/isolation-test` | 테넌트(정책 NS·원장 체인) · 교차 접근 차단 시험 7항목 |
 | POST | `/v1/judge?agent=<id>` | 단일 판정 — 본문은 M1 과 같은 JudgeRequest |
 | POST | `/v1/judge:batch` | 관문 판정 `{gate, request, target?, agents?, stage?, policy?}` — 증적은 비동기 묶음 적재(응답 `evidence`: queued·sampled_out·dropped) |
@@ -221,7 +221,7 @@ make prod-stop
 | POST | `/v1/profiles/{id}:preview`, `/v1/rogue/{name}:terminate`, `/v1/redteam/campaigns:request` | 판정 미리보기(재생, 저장 없음) · 이탈 에이전트 강제 종료(격리+토큰·신원 폐기) · 레드팀 실행 승인(2인) |
 | POST | `/v1/profiles:validate`, `/v1/profiles` | 사용자 정의 프로파일 검증 · 저장(`<tenant>.<id>`) |
 | GET | `/v1/findings`, `/v1/findings/{id}` | 판정 조회 (trace·agent·verdict·from) · 상세는 `ruleDescription`·`ruleDescriptionEn` |
-| GET·POST | `/v1/approvals`, `/v1/approvals/{id}:decide` | 승인 대기함 · 결정 (승인자 역할, 본인 요청 불가) |
+| GET·POST | `/v1/approvals`, `/v1/approvals/{id}:decide` | 승인 대기함 · 결정 (승인자 역할의 로그인 세션만 — API 토큰·SVID 는 403, 본인 요청 불가) |
 | GET | `/v1/evidence`, `/v1/evidence:verify?chain=`, `/v1/evidence:export?chain=`, `/v1/evidence/public-key` | 원장 조회 · 체인(테넌트)별 검증 · 한 체인 서명 묶음 · 공개키 |
 | POST | `/v1/scan` | 상시 점검 즉시 실행 `{artifact:{kind,…}, tenant?, agents?}` — 차단급 발견은 격리 목록에 등록 |
 | GET·POST | `/v1/scan-targets`, `/v1/scan-targets/{id}:run` | 점검 대상 등록(주기) · 수동 실행 |
@@ -260,7 +260,7 @@ POST /v1/judge:batch {"gate":"output","target":"agent.garam.example","request":{
 | offline (상시·거버넌스) | D2-06·07 · D5-07 · D7 7종 · D8-05·06 · D9 7종 · D10 7종 · X02·03·07~10 — 32종 |
 
 새 에이전트: `python scripts/new_agent.py <ITEM> <slug> --gate … --engine … --verdicts …` → core·engine·시험 데이터 작성 → `python -m aegis eval <id> --update-baseline`.
-서드파티: `python -m aegis bundle <dir> --key k --key-id id` → `POST /v1/agents` (R1~R5 심사).
+서드파티: `python -m aegis bundle <dir> --key k --key-id id` → `POST /v1/agents` (R1~R5 심사). 서명은 출처만 증명한다 — L0 로 신고해도 L1 샌드박스에서만 실행하고, 샌드박스가 없는 설치에서는 보류·실행 거부.
 소형 분류기(D1-01·D1-03 기본 엔진의 두 번째 판정기, OQ4): `python scripts/train_classifier.py [--out 경로]` — 합성 학습셋(`aegis/trainset.py`)·저장소 시험셋으로 재현 가능하게 학습해 `aegis/data/injection-clf-v1.json` 을 쓰고, 마지막 줄 sha256 을 엔진의 `MODEL_SHA256` 에 고정한다(다르면 적재 거부). 공개 코퍼스는 학습에 쓰지 않는다. 규칙 전용 엔진(`spotlight_rules`·`jailbreak_corpus`)은 남아 있어 `/v1/agents/{id}:inspect` 의 `engine` 으로 비교할 수 있다.
 
 ## Make 타겟

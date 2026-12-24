@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from aegis.agent import StartRefused
 from aegis.schemas import VERDICT_RANK, JudgeRequest
 from app import hotcache, models, orchestrator, policy, profiles, registry, scanner
 from app.core.config import settings
@@ -26,13 +27,20 @@ class GateError(Exception):
         self.status, self.msg = status, msg
 
 
+def _start(a: models.Agent):
+    try:
+        return registry.runtime_agent(a.id, a.origin)
+    except StartRefused as exc:                       # 요구 격리 없음 — 500 이 아니라 사유 있는 거부
+        raise GateError(409, str(exc)) from exc
+
+
 def runtime(s: Session, agent_id: str):
     a = s.get(models.Agent, agent_id)
     if not a:
         raise GateError(404, f"agent {agent_id} 없음")
     if a.status not in profiles.BINDABLE:
         raise GateError(409, f"agent {agent_id} 실행 불가 (status={a.status}, origin={a.origin})")
-    return registry.runtime_agent(agent_id, a.origin), a
+    return _start(a), a
 
 
 def bind(s: Session, tenant: str, agent_ids: list[str] | None, target: str | None):
@@ -58,7 +66,7 @@ def bind(s: Session, tenant: str, agent_ids: list[str] | None, target: str | Non
             raise GateError(404, f"agent {i} 없음")
         if a.status not in profiles.BINDABLE:
             raise GateError(409, f"agent {i} 실행 불가 (status={a.status}, origin={a.origin})")
-        out[i] = (registry.runtime_agent(i, a.origin), a)
+        out[i] = (_start(a), a)
     return application, out
 
 

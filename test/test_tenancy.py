@@ -186,3 +186,32 @@ def test_unknown_tenant_write_rejected(client):
     with db.system_session() as s:
         blank = s.scalar(select(models.Finding.id).where(models.Finding.tenant == "ghost"))
     assert blank is None
+
+
+def test_api_token_only_for_service_accounts(client, as_user):
+    """관리자가 사람(승인자) 명의의 토큰을 받아 2인 승인을 혼자 끝낼 수 없다."""
+    as_user("tok.apr", "approver")
+    uid = next(u["id"] for u in client.get("/v1/users").json()["items"] if u["username"] == "tok.apr")
+    r = client.post(f"/v1/users/{uid}/tokens", json={"name": "impersonate", "ttlDays": 1})
+    assert r.status_code == 403 and "token" not in r.json()
+    assert not [t for t in client.get(f"/v1/users/{uid}/tokens").json()["items"] if t["kind"] == "api_token"]
+
+
+def test_approval_needs_interactive_session(client, as_user):
+    """승인·2단계 수단 등록은 로그인 세션만 — 이전에 발급된 사람 토큰·서비스 계정 자격증명으로는 못 한다."""
+    from app import approvals, auth, db, models
+    sess = as_user("tok.apr2", "approver")
+    with db.system_session() as s:
+        aid = approvals.create(s, "e" * 32, "default", "tool", [], "토큰 승인 시험", "someone.else").id
+        human = s.query(models.User).filter_by(username="tok.apr2").one()
+        svc = auth.create_user(s, None, "svc.apr", "", ["service"], None, kind="service")
+        svc.roles = ["approver"]                                   # 역할을 뒤에 바꿔도 마찬가지
+        toks = [auth.issue(s, u, "api_token", "old", None)[1] for u in (human, svc)]
+        s.commit()
+    body = {"decision": "approve", "reason": "검토"}
+    for t in toks:
+        h = {"Authorization": f"Bearer {t}"}
+        assert client.post(f"/v1/approvals/{aid}:decide", json=body, headers=h).status_code == 403
+        assert client.post("/v1/auth/totp:setup", headers=h).status_code == 403
+    d = client.post(f"/v1/approvals/{aid}:decide", json=body, headers=sess)
+    assert d.status_code == 200 and len(d.json()["decisions"]) == 1

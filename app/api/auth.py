@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import auth, fido, geo, ledger, mfa, models, sso, tenancy
-from app.api.deps import Ctx, ctx, need, platform_scope, session
+from app.api.deps import Ctx, ctx, human, need, platform_scope, session
 from app.core.config import settings
 
 public = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -254,14 +254,9 @@ def revoke_others(s: Session = Depends(session), c: Ctx = Depends(ctx)):
 
 
 # ── 2단계 인증 수단·재인증 (SCR-B02 ②·⑤) ─────────────────────────
-def _human(c: Ctx) -> None:
-    if c.user.kind != "human" or not c.session_id:
-        raise HTTPException(403, "로그인 세션(사람)만")
-
-
 @router.get("/auth/mfa")
 def my_mfa(s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     return {"methods": mfa.methods(s, c.user), "totp": c.user.totp_enabled, "required": mfa.required(s, c.user),
             "policy": mfa.policy_of(s, c.user.tenant),
             "webauthn": [{"id": r.id, "name": r.name, "alg": r.alg, "transports": r.transports, "createdAt": r.created_at.isoformat(),
@@ -270,7 +265,7 @@ def my_mfa(s: Session = Depends(session), c: Ctx = Depends(ctx)):
 
 @router.post("/auth/webauthn/register:options")
 def webauthn_options(s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     platform_scope(s, c)
     r = mfa.registration_options(s, c.user)
     s.commit()
@@ -285,7 +280,7 @@ class RegisterIn(BaseModel):
 
 @router.post("/auth/webauthn/register", status_code=201)
 def webauthn_register(body: RegisterIn, s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     platform_scope(s, c)
     try:
         row = mfa.register(s, c.user, body.ticket, body.credential, body.name)
@@ -299,7 +294,7 @@ def webauthn_register(body: RegisterIn, s: Session = Depends(session), c: Ctx = 
 
 @router.delete("/auth/webauthn/{cid}", status_code=204)
 def webauthn_delete(cid: str, s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     platform_scope(s, c)
     row = s.get(models.WebAuthnCredential, cid)
     if row is None or row.user_id != c.user.id:
@@ -312,7 +307,7 @@ def webauthn_delete(cid: str, s: Session = Depends(session), c: Ctx = Depends(ct
 @router.post("/auth/totp:setup")
 def totp_setup(s: Session = Depends(session), c: Ctx = Depends(ctx)):
     """인증 앱 등록 시작 — 비밀은 이 응답에서만 보인다(봉인 저장). 확인 코드가 맞아야 켜진다."""
-    _human(c)
+    human(c)
     platform_scope(s, c)
     r = mfa.totp_setup(s, c.user)
     s.commit()
@@ -325,7 +320,7 @@ class CodeIn(BaseModel):
 
 @router.post("/auth/totp:confirm")
 def totp_confirm(body: CodeIn, s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     platform_scope(s, c)
     try:
         mfa.totp_confirm(s, c.user, body.code)
@@ -338,7 +333,7 @@ def totp_confirm(body: CodeIn, s: Session = Depends(session), c: Ctx = Depends(c
 
 @router.delete("/auth/totp", status_code=204)
 def totp_delete(s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     platform_scope(s, c)
     c.user.totp_secret, c.user.totp_enabled, c.user.totp_last_step = None, False, None
     ledger.append(s, "auth", c.user.id, {"event": "mfa_removed", "method": "totp", "by": c.name}, auth.home_chain(c.user))
@@ -347,7 +342,7 @@ def totp_delete(s: Session = Depends(session), c: Ctx = Depends(ctx)):
 
 @router.post("/auth/reauth:options")
 def reauth_options(s: Session = Depends(session), c: Ctx = Depends(ctx)):
-    _human(c)
+    human(c)
     platform_scope(s, c)
     if not mfa.methods(s, c.user):
         return {"methods": [], "password": True}
@@ -366,7 +361,7 @@ class ReauthIn(BaseModel):
 @router.post("/auth/reauth")
 def reauth(body: ReauthIn, request: Request, s: Session = Depends(session), c: Ctx = Depends(ctx)):
     """재인증 (MSG-030) — 새 위치·기기 감지로 제한된 세션을 현재 기기·위치로 다시 묶는다."""
-    _human(c)
+    human(c)
     platform_scope(s, c)
     try:
         r = mfa.reauth(s, s.get(models.AuthSession, c.session_id), c.user, request, body.ticket, body.credential, body.code, body.password)
@@ -499,6 +494,8 @@ class TokenIn(BaseModel):
 def add_token(uid: str, body: TokenIn, s: Session = Depends(session), c: Ctx = Depends(need("user.admin"))):
     """API 토큰(서비스 계정 판정 호출용). 원문은 이 응답 1회만 — 서버에는 id 만 남는다."""
     u = _scoped_user(s, c, uid)
+    if u.kind != "service":
+        raise HTTPException(403, "API 토큰은 서비스 계정만 — 사람은 로그인 세션을 쓴다")
     if not u.active:
         raise HTTPException(409, "비활성 계정")
     row, token = auth.issue(s, u, "api_token", body.name, timedelta(days=body.ttlDays) if body.ttlDays else None)

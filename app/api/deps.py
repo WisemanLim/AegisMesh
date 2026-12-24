@@ -59,6 +59,12 @@ def need(perm: str) -> Callable[..., Ctx]:
     return dep
 
 
+def human(c: Ctx) -> None:
+    """사람이 로그인한 세션만 — API 토큰·SVID 는 승인과 2단계 인증 수단을 다룰 수 없다."""
+    if c.user.kind != "human" or c.session_row is None or c.session_row.kind != "session":
+        raise HTTPException(403, "로그인 세션(사람)만")
+
+
 def write_tenant(s: Session, c: Ctx, requested: str | None, cached: bool = False) -> str:
     """쓰기 대상 테넌트 — 범위 밖이면 403, 없는·비활성 테넌트면 404/409. cached = 인라인 판정 경로(짧은 TTL 캐시)."""
     try:

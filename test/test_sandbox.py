@@ -1,6 +1,7 @@
 """Epic 17 — 샌드박스 브로커 (FR-P08, NFR-I, SCR-R04): L1 격리(Landlock·seccomp·rlimit) 요청 단위 발급·회수."""
 import base64
 import shutil
+import sys
 import threading
 
 import pytest
@@ -9,10 +10,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import delete
 
-from aegis.agent import ROOT
+from aegis.agent import ROOT, StartRefused
 from aegis.ledger_verify import canonical
 from aegis.schemas import JudgeRequest
-from app import db, models, registry, sandbox
+from app import db, models, registry, review, sandbox
 from app.core.config import settings
 
 KEY = Ed25519PrivateKey.generate()
@@ -88,6 +89,34 @@ def test_l1_third_party_agent_reviewed_and_run_in_sandbox(client, free_x10):
     with db.system_session() as s, s.begin():                                     # 시드 재실행이 서드파티를 덮지 않는다
         registry.sync_builtin_agents(s)
     assert client.get("/v1/agents/x10").json()["origin"] == "api"
+
+
+def test_l0_third_party_never_loaded_in_api_process(client, free_x10):
+    """서명·L0 신고는 프로세스 안 실행 권한이 아니다 — 서드파티 코드는 L1 하위 프로세스에서만 적재·실행한다."""
+    r = client.post("/v1/agents", json=bundle("L0"))
+    assert r.status_code == 201, r.text
+    before = sandbox.STATS["L1"]["served"]
+    j = client.post("/v1/judge", params={"agent": "x10"}, json={"output": "AKIAIOSFODNN7EXAMPLE"}).json()
+    assert j["verdict"] == "transform" and not j["degraded"]
+    assert sandbox.STATS["L1"]["served"] == before + 1
+    root = str(review.registry_dir().resolve())
+    assert not [n for n, mod in list(sys.modules.items()) if str(getattr(mod, "__file__", None) or "").startswith(root)]
+    assert r.json()["isolation"] == "L1"                                              # 카탈로그도 실제 실행 등급
+
+
+def test_third_party_refused_without_sandbox(client, free_x10, monkeypatch):
+    """L1 이 없는 설치 — 새 번들은 보류, 이미 설치된 L0 신고 번들도 실행 거부(닫힌 실패)."""
+    assert client.post("/v1/agents", json=bundle("L0")).json()["status"] == "alert_only"
+    registry.runtime_agent.cache_clear()
+    monkeypatch.setattr(sandbox, "available", lambda level: level == "L0")
+    with pytest.raises(StartRefused):
+        registry.runtime_agent("x10", "api")
+    r = client.post("/v1/judge", params={"agent": "x10"}, json={"output": "x"})
+    assert r.status_code == 409 and "L1" in r.json()["detail"]
+    r = client.post("/v1/judge:batch", json={"gate": "output", "agents": ["x10"], "request": {"output": "x"}})
+    assert r.status_code == 409
+    d = client.post("/v1/agents", json=bundle("L0")).json()
+    assert d["status"] == "review_hold" and "L1 실행 환경 없음" in d["review"]["stages"]["R4"]["detail"]
 
 
 def test_l2_agent_held(client, free_x10):

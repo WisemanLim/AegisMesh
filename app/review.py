@@ -6,7 +6,8 @@
 
 결과: rejected(R1·R2 실패) · review_hold(R3 정적 심사 위반, R4 격리 환경 없음) · alert_only(R5 품질 미달) · active.
 R4 는 L1 샌드박스(app/sandbox.py — 별도 프로세스·rlimit·빈 환경·Landlock·seccomp·감사 훅)에서 골든·공격을 재생한다.
-L0·L1 요구 에이전트는 심사·실행 가능, L2·L3 는 런타임이 없어 보류(격리 강등 금지, §8.6). R3 의 import·내장 함수 허용목록은 그대로 1차 방어선.
+L0 신고는 L1 로 올려 심사·실행한다(서명은 프로세스 안 실행 권한이 아니다). 요구 등급의 실행 환경이 없으면 보류(격리 강등 금지, §8.6).
+R3 의 import·내장 함수 허용목록은 보조 수단이고 경계는 샌드박스다.
 """
 from __future__ import annotations
 
@@ -14,12 +15,10 @@ import ast
 import base64
 import hashlib
 import json
-import os
 import re
 import secrets
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import yaml
@@ -78,7 +77,7 @@ def r1(s: Session, bundle: dict) -> tuple[bool, str, Manifest | None]:
             missing.append(f"{d}/*.jsonl")
     if missing:
         return False, f"필수 파일 누락 {missing}", None
-    return True, "매니페스트·구조 검증 통과", m
+    return True, "매니페스트·구조 검증 통과", registry.isolate_external(m)
 
 
 # ── R2 서명·출처 ──────────────────────────────────────────────
@@ -151,34 +150,14 @@ def materialize(m: Manifest, bundle: dict, digest: str) -> Path:
     return root
 
 
-def _limits():  # 하위 프로세스 자원 한도 (POSIX)
-    import resource
-    resource.setrlimit(resource.RLIMIT_CPU, (settings.review_cpu_sec, settings.review_cpu_sec))
-    resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
-
-
 def r4(m: Manifest, path: Path) -> tuple[bool, str, dict | None]:
-    """골든·공격 재생을 L1 샌드박스(Landlock·seccomp·rlimit)에서 — L2 요구 에이전트는 L2(gVisor 브로커)에서.
-    L1 이 없으면 L0 에이전트만 rlimit 하위 프로세스로."""
+    """골든·공격 재생을 L1 샌드박스(Landlock·seccomp·rlimit)에서 — L2 요구 에이전트는 L2(gVisor 브로커)에서."""
     from app import sandbox
-    l2 = m.spec.isolation == "L2" and sandbox.available("L2")
-    if m.spec.isolation in ("L2", "L3") and not l2:  # 실행 자체가 L2·L3 를 요구 — 낮은 등급 대체 불가(격리 강등 금지 §8.6). OQ2 대체는 L0·L1 에이전트의 시험 환경만
-        return False, f"요구 격리 {m.spec.isolation} — 이 설치에 {m.spec.isolation} 실행 환경 없음(격리 강등 금지 §8.6). 보류", None
-    l1 = sandbox.available("L1")
-    if m.spec.isolation == "L1" and not l1:
-        return False, "요구 격리 L1 — 실행 환경 없음(격리 강등 금지 §8.6). 보류", None
+    lv = m.spec.isolation                            # r1 이 L0 를 L1 로 올렸다
+    if not sandbox.available(lv):                    # 낮은 등급 대체 불가(격리 강등 금지 §8.6). OQ2 대체는 L1 에이전트의 시험 환경만
+        return False, f"요구 격리 {lv} — 이 설치에 {lv} 실행 환경 없음(격리 강등 금지 §8.6). 보류", None
     try:
-        if l2:
-            rc, out, err = sandbox.replay(path, "L2")
-        elif l1:
-            rc, out, err = sandbox.replay(path)
-        else:
-            root = Path(__file__).resolve().parent.parent
-            env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": str(root), "AEGIS_RUNTIME_ISOLATION": "L0",
-                   "PYTHONDONTWRITEBYTECODE": "1"}
-            cp = subprocess.run([sys.executable, "-m", "app.review_runner", str(path)], cwd=str(root), env=env,
-                                capture_output=True, text=True, timeout=settings.review_cpu_sec * 3, preexec_fn=_limits)
-            rc, out, err = cp.returncode, cp.stdout, cp.stderr
+        rc, out, err = sandbox.replay(path, lv)
     except subprocess.TimeoutExpired:
         return False, f"자원 한도 초과로 강제 종료(벽시계 {settings.review_cpu_sec * 3}초)", None
     if rc != 0:
@@ -187,8 +166,8 @@ def r4(m: Manifest, path: Path) -> tuple[bool, str, dict | None]:
         tail = (err or out).strip().splitlines()[-1:] or ["출력 없음"]
         return False, f"재생 실패: {tail[0][:120]}", None
     rep = json.loads(out.strip().splitlines()[-1])
-    where = "L2 샌드박스(gVisor)" if l2 else "L1 샌드박스(Landlock·seccomp)" if l1 else "하위 프로세스(L0)"
-    if rep["invalid"]:            # 재생 중 예외·무효 판정 — 관문에서는 한도 없는 API 프로세스에서 실행되므로 보류
+    where = "L2 샌드박스(gVisor)" if lv == "L2" else "L1 샌드박스(Landlock·seccomp)"
+    if rep["invalid"]:            # 재생 중 예외·무효 판정 — 관문에서도 강등만 일으키므로 보류
         return False, f"재생 중 예외·무효 판정 {len(rep['invalid'])}건 (예: {rep['invalid'][0][:60]})", rep
     if rep["p95Ms"] > m.spec.latency_budget_ms:
         return False, f"재생 p95 {rep['p95Ms']}ms > 지연 예산 {m.spec.latency_budget_ms}ms", rep
@@ -244,7 +223,7 @@ def submit(s: Session, bundle: dict, by: str) -> tuple[models.AgentReview, model
             outcome = "active" if ok5 else "alert_only"
             from app import sandbox
             if not sandbox.available("L3"):                             # OQ2 결정 — L3 없으면 L1 대체 + 경보 전용, 차단 승격은 2인 승인
-                ran = "L2" if m.spec.isolation == "L2" else "L1" if sandbox.available("L1") else "L0"
+                ran = m.spec.isolation
                 stages["R4"]["isolation"] = {"required": "L3", "ran": ran, "shortfall": True}
                 stages["R4"]["detail"] += f" · 격리 미달(L3 없음 → {ran} 대체)"
                 if outcome == "active":
@@ -255,10 +234,8 @@ def submit(s: Session, bundle: dict, by: str) -> tuple[models.AgentReview, model
                 if cur.is_symlink() or cur.exists():
                     cur.unlink() if cur.is_symlink() else shutil.rmtree(cur)
                 cur.symlink_to(path.name)
-                if m.spec.isolation in ("L1", "L2"):
-                    from app import sandbox
-                    sandbox.retire(registry_dir() / m.id)
-                    sandbox.warm(path.resolve(), m.spec.isolation)
+                sandbox.retire(registry_dir() / m.id)
+                sandbox.warm(path.resolve(), m.spec.isolation)
     stages["R6"] = {"result": "published" if outcome in ("active", "alert_only") else "pending",
                     "detail": f"카탈로그 {m.metadata.name_ko} / {m.metadata.name}"}
     agent_row = s.merge(registry._row(m, "api", outcome))

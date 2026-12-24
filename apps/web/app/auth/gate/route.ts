@@ -8,7 +8,8 @@ const ALLOWED = ["/enroll", "/reauth"];
 export function GET(req: NextRequest) {
   const to = req.nextUrl.searchParams.get("to") ?? "/overview";
   const dest = to.startsWith("/") && !to.startsWith("//") && ALLOWED.some((p) => to === p || to.startsWith(`${p}?`)) ? to : "/overview";
-  const js = JSON.stringify(dest);
-  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${dest.replace(/"/g, "&quot;")}"><script>location.replace(${js})</script>`;
+  const js = JSON.stringify(dest).replace(/</g, "\\u003c");                       // 질의 문자열은 사용자 입력 — </script> 로 스크립트를 끝내지 못하게
+  const attr = dest.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${attr}"><script>location.replace(${js})</script>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

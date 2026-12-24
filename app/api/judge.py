@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from aegis.schemas import JudgeRequest
 from app import (approvals, evidence_writer, findings, gating, hotcache, incidents, ledger, models, orchestrator, policy,
                  profiles, registry, samples, telemetry)
-from app.api.deps import Ctx, ctx, need, read_tenant, session, visible_or_404, write_tenant
+from app.api.deps import Ctx, ctx, human, need, read_tenant, session, visible_or_404, write_tenant
 
 router = APIRouter(prefix="/v1", tags=["judge"], dependencies=[Depends(ctx)])
 
@@ -322,6 +322,7 @@ class DecideIn(BaseModel):
 
 @router.post("/approvals/{aid}:decide")
 def decide(aid: str, body: DecideIn, s: Session = Depends(session), c: Ctx = Depends(need("approve"))):
+    human(c)                                          # 2인 승인 = 로그인한 사람 둘
     a = s.get(models.Approval, aid)
     visible_or_404(c, a, f"approval {aid}")
     try:

@@ -35,7 +35,7 @@ def migrated():
 
 
 def _token(name: str, roles: list[str], tenant: str | None = None) -> str:
-    """시험용 사용자 + API 토큰 (DB 직접 — 비밀번호 로그인 시험은 test_tenancy)."""
+    """시험용 사용자 + 로그인 세션 토큰 (DB 직접 — 비밀번호 로그인 시험은 test_tenancy). 사람 계정은 API 토큰을 갖지 않는다."""
     from sqlalchemy import select
 
     from app import auth, db, models
@@ -45,7 +45,7 @@ def _token(name: str, roles: list[str], tenant: str | None = None) -> str:
             u = auth.create_user(s, None, name, name, roles, tenant, "pytest-password-0001")
         elif sorted(u.roles) != sorted(roles) or u.tenant != tenant:   # 같은 이름을 다른 역할로 재사용
             u.roles, u.tenant = sorted(roles), tenant
-        _, tok = auth.issue(s, u, "api_token", "pytest", None)
+        _, tok = auth.issue(s, u, "session", "pytest", None)
         s.commit()
     return tok
 

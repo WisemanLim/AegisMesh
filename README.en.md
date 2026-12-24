@@ -7,7 +7,7 @@
 
 | Area | Status |
 |---|---|
-| Agents | **80 — all 70 diagram items + 10 gap items** (coverage `80/80 · strict 43/43`); built-in rule engines (L0) + third-party L0/L1 |
+| Agents | **80 — all 70 diagram items + 10 gap items** (coverage `80/80 · strict 43/43`); built-in rule engines (L0) + third-party at L1 or above (an L0 declaration is raised to L1; without a sandbox they are held or refused) |
 | Agent SDK & CLI | `agent.yaml`, Finding/JudgeRequest, core/engine plugins, CLI·REST·MCP·**A2A v1.0** adapters (signed AgentCard, JSON-RPC, caller JWT-SVID), bundle signing, air-gap bundles, **single-file binary** (Linux, no Python needed) |
 | Gates & policy | input · tool · output · offline gates, parallel dispatch, timeout degradation; YAML policy with versions, diff, **deploy only when unit tests pass**, 2-person rollback; what-if simulator; custom profiles |
 | Multi-tenancy & auth | per-tenant policy namespace and **evidence hash chain**, cross-tenant 403/404, PostgreSQL **RLS** via an unprivileged role, 8 roles + service, daily isolation test · **organization SSO** (OIDC authorization code + PKCE, MFA via acr/amr required, IdP groups → roles, unmapped users refused) — when on, passwords only for break-glass admins (reason, ledger, alert) |
@@ -114,7 +114,7 @@ Every `/v1` call needs `Authorization: Bearer am1.…` (login session or service
 | GET | `/v1/quality/garak` | latest garak run (impl 59) — garak version, target, unprotected vs guarded attack success rate (overall and per probe). No payloads |
 | GET | `/v1/auth/mds` | FIDO MDS3 snapshot status (impl 54) — number, next update, staleness, models, models flagged for compromise or bypass, signer, pinned root (GlobalSign R3 sha256). Without a snapshot: `loaded: false` plus the reason |
 | GET | `/v1/auth/geoip[?ip=]` | geo-IP database status (impl 55) — DB-IP Lite month, build date, sha256, same-place distance and impossible-travel thresholds. With `ip`: class (public, private, unknown), country, region and range |
-| GET·POST·PATCH | `/v1/users`, `/v1/users/{id}`, `/v1/users/{id}/tokens`, `/v1/roles`, `/v1/authz:check` | users & roles (no self role change) · service-account API tokens (shown once) · permission check |
+| GET·POST·PATCH | `/v1/users`, `/v1/users/{id}`, `/v1/users/{id}/tokens`, `/v1/roles`, `/v1/authz:check` | users & roles (no self role change) · API tokens for service accounts only (shown once; 403 for people) · permission check |
 | GET·POST·PATCH | `/v1/tenants`, `/v1/tenants/{id}`, `/v1/tenants:isolation-test`, `/v1/tenants/isolation-test` | tenants (policy namespace · ledger chain) · 7-check cross-tenant isolation test |
 | POST | `/v1/judge?agent=<id>` | single verdict — same JudgeRequest body as M1 |
 | POST | `/v1/judge:batch` | gate verdict `{gate, request, target?, agents?, stage?, policy?}` — evidence is written asynchronously in batches (response `evidence`: queued · sampled_out · dropped) |
@@ -186,7 +186,7 @@ Every `/v1` call needs `Authorization: Bearer am1.…` (login session or service
 | POST | `/v1/profiles/{id}:preview`, `/v1/rogue/{name}:terminate`, `/v1/redteam/campaigns:request` | verdict preview (replay, no writes) · rogue agent termination (quarantine + revoke tokens/identity) · red team run approval (2-person) |
 | POST | `/v1/profiles:validate`, `/v1/profiles` | custom profile validation · save (`<tenant>.<id>`) |
 | GET | `/v1/findings`, `/v1/findings/{id}` | findings · detail carries `ruleDescription` and `ruleDescriptionEn` |
-| GET·POST | `/v1/approvals`, `/v1/approvals/{id}:decide` | approval inbox · decide (approver role, never your own request) |
+| GET·POST | `/v1/approvals`, `/v1/approvals/{id}:decide` | approval inbox · decide (approver role in a login session — API tokens and SVIDs get 403; never your own request) |
 | GET | `/v1/evidence`, `/v1/evidence:verify?chain=`, `/v1/evidence:export?chain=`, `/v1/evidence/public-key` | ledger · per-chain (tenant) verification · single-chain signed bundle · public key |
 | POST | `/v1/scan` | on-demand C3 scan; block-level findings go to quarantine |
 | GET·POST | `/v1/scan-targets`, `/v1/scan-targets/{id}:run` | periodic scan targets · manual run |
