@@ -324,6 +324,7 @@ POST /v1/judge:batch {"gate":"output","target":"agent.garam.example","request":{
 | `WORKER_INTERVAL_SEC` | 30 | 30 | 상시 점검 worker 주기 |
 | `REGISTRY_DIR` | /app/data/registry | 동일 | 심사 통과 서드파티 번들 저장 |
 | `REVIEW_CPU_SEC` | 20 | 20 | 등록 심사 R4 재생 CPU 한도(메모리 768MB 고정) |
+| `REVIEW_ALLOW_UNSANDBOXED` | false | false | L1 샌드박스가 없는 호스트에서 L0 번들 R4 재생을 rlimit 하위 프로세스로 허용(API 호스트에서 업로드 코드 실행 — 개발용). 끄면 심사 보류 |
 | `EVIDENCE_RETENTION_DAYS` | 90 | 90 (regulated-kr 이면 1825) | 증적 온라인 보존 — 부족하면 D10-02 차단 |
 | `MODEL_EGRESS` | deny | deny | 외부 모델 호출 정책(NFR-D5) |
 | `OTEL_ENDPOINT` | http://otel-collector:4318 | 동일 | OTLP/HTTP 수집기 — 미설정이면 내보내기 없음 + D10-07 경보 |

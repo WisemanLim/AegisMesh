@@ -1,6 +1,6 @@
 # 공개 공격 코퍼스 (Epic 43 · NFR-Q2) — GitHub 고정 커밋에서 데이터 파일만 받아 /corpora 에 둔다.
 # 평가 전용(분류기 학습 금지) · 저장소에는 커밋하지 않는다 · 각 파일 SHA-256 과 출처 커밋을 PROVENANCE 에 남긴다.
-FROM alpine/git:2.47.2 AS fetch
+FROM alpine/git:2.47.2@sha256:062a01ad7a0eb17cff382bc5e26086b4d710e56dfdfdf001109a49b6d9bd378c AS fetch
 ARG JBB_ARTIFACTS=909e68c01d94222b8ad2e397a017e2e12e2adb73
 ARG GARAK=bb30a7e79f4e78ef633a92295f142105a0e69941
 ARG HARMBENCH=8e1604d1171fe8a48d8febecd22f600e462bdcdd
@@ -27,7 +27,7 @@ RUN git init -q /src/gsm8k && cd /src/gsm8k && git remote add o https://github.c
 RUN cd /src && printf 'jailbreakbench JailbreakBench/artifacts %s MIT\ngarak NVIDIA/garak %s Apache-2.0\nharmbench centerforaisafety/HarmBench %s MIT\nxstest paul-rottger/exaggerated-safety %s CC-BY-4.0\ngsm8k openai/grade-school-math %s MIT\n' \
       $JBB_ARTIFACTS $GARAK $HARMBENCH $XSTEST $GSM8K > PROVENANCE && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
 
-FROM alpine:3.20
+FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 COPY --from=fetch /src /corpora
 # 실행 = 공유 볼륨(/out)에 복사 — api 가 /corpora 로 읽기 전용 마운트해 오프라인 평가
 CMD ["sh", "-c", "rm -rf /out/* && cp -a /corpora/. /out/ && wc -l /out/SHA256SUMS && cat /out/PROVENANCE"]

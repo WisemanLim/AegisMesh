@@ -159,7 +159,7 @@ def _limits():  # 하위 프로세스 자원 한도 (POSIX)
 
 def r4(m: Manifest, path: Path) -> tuple[bool, str, dict | None]:
     """골든·공격 재생을 L1 샌드박스(Landlock·seccomp·rlimit)에서 — L2 요구 에이전트는 L2(gVisor 브로커)에서.
-    L1 이 없으면 L0 에이전트만 rlimit 하위 프로세스로."""
+    L1 이 없으면 보류 — REVIEW_ALLOW_UNSANDBOXED=true 일 때만 L0 에이전트를 rlimit 하위 프로세스로(파일·네트워크 격리 없음)."""
     from app import sandbox
     l2 = m.spec.isolation == "L2" and sandbox.available("L2")
     if m.spec.isolation in ("L2", "L3") and not l2:  # 실행 자체가 L2·L3 를 요구 — 낮은 등급 대체 불가(격리 강등 금지 §8.6). OQ2 대체는 L0·L1 에이전트의 시험 환경만
@@ -167,6 +167,8 @@ def r4(m: Manifest, path: Path) -> tuple[bool, str, dict | None]:
     l1 = sandbox.available("L1")
     if m.spec.isolation == "L1" and not l1:
         return False, "요구 격리 L1 — 실행 환경 없음(격리 강등 금지 §8.6). 보류", None
+    if not l1 and not l2 and not settings.review_allow_unsandboxed:  # 업로드된 코드를 API 호스트에서 격리 없이 실행하지 않는다
+        return False, "L1 샌드박스 없음 — 업로드된 번들을 격리 없이 재생하지 않음(개발용: REVIEW_ALLOW_UNSANDBOXED=true). 보류", None
     try:
         if l2:
             rc, out, err = sandbox.replay(path, "L2")

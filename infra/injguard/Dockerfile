@@ -1,7 +1,7 @@
 # 인라인 주입 분류 모델 서버 (Epic 64 · NFR-Q2 인라인 · OQ9) — protectai/deberta-v3-base-prompt-injection-v2 (Apache-2.0, 비게이트)
 # 고정 커밋의 ONNX 판을 이미지 빌드 때만 받는다(실행 중 네트워크 없음). 해시는 /model/SHA256SUMS, 출처는 /model/PROVENANCE.
 # CPU ONNX Runtime — 짧은 입력 ≈10 ms·110 토큰 ≈70 ms·512 토큰 ≈370 ms(측정). 인라인은 앞·뒤로 자른 짧은 창만 본다.
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 RUN pip install --no-cache-dir onnxruntime==1.22.1 tokenizers==0.22.1 numpy==2.3.3 huggingface_hub==0.35.3
 ARG MODEL=protectai/deberta-v3-base-prompt-injection-v2

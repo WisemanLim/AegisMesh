@@ -229,6 +229,7 @@ Real response (local, output gate after applying `tool-agent`):
 | `AEGIS_TIMEOUT_FACTOR` / `AEGIS_RUNTIME_ISOLATION` / `AEGIS_COVERAGE_STAGE` | 4 / L0 / 5 | same | defaults |
 | `WORKER_INTERVAL_SEC` | 30 | 30 | C3 worker interval |
 | `REGISTRY_DIR` / `REVIEW_CPU_SEC` | /app/data/registry / 20 | same | third-party bundles · R4 replay CPU limit |
+| `REVIEW_ALLOW_UNSANDBOXED` | false | false | allow R4 replay of L0 bundles in a plain rlimit subprocess when the L1 sandbox is unavailable (runs uploaded code on the API host — development only). Off = the review is held |
 | `EVIDENCE_RETENTION_DAYS` / `MODEL_EGRESS` | 90 / deny | 1825 for regulated-kr | retention · egress |
 | `OTEL_ENDPOINT` / `OTEL_DEBUG_VERBOSITY` | http://otel-collector:4318 / detailed | same / basic | OTLP/HTTP collector (unset = no export + D10-07 alert) · collector debug verbosity |
 | `OTEL_ALLOW_TRACE_RATIO` | 1.0 | 0.1 | sampling ratio for traces (spans) of allow verdicts — non-allow, degraded and over-budget verdicts are always traced, metrics are never sampled (impl 66) |
