@@ -1,7 +1,8 @@
 # aegismesh 콘솔 — Next.js (dev = local 모드 핫리로드, runtime = prod standalone)
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+# node 26 이미지에는 corepack 이 없다 — package.json packageManager 와 같은 판을 고정 설치
+RUN npm install -g pnpm@10.12.1
 WORKDIR /app
 
 FROM base AS deps

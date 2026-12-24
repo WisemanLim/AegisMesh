@@ -54,7 +54,7 @@ stack_overrides 대비 현재 선택:
 |---|---|---|---|
 | backend | NestJS 또는 FastAPI, OpenAPI 계약 | FastAPI | 일치 |
 | data | PostgreSQL + Prisma, Redis | PostgreSQL + SQLAlchemy/Alembic | ORM 만 상이(Python 프로파일 표준). 엔진 일치 |
-| frontend | Next.js + TS + Tailwind/shadcn | Next.js 15 + TS + Tailwind 4 (`apps/web`) | 일치 (shadcn 대신 자체 컴포넌트 — 화면설계서 CMP 토큰) |
+| frontend | Next.js + TS + Tailwind/shadcn | Next.js 16 + TS + Tailwind 4 (`apps/web`) | 일치 (shadcn 대신 자체 컴포넌트 — 화면설계서 CMP 토큰) |
 | observability | OpenTelemetry | OTel SDK(OTLP/HTTP) + Collector contrib 0.162 (compose `otel-collector`) | 수집 단계 마스킹(`observability/masking.yaml` → 생성 설정, 15th). 판정 traceId = trace id. 운영 백엔드는 exporters 에 추가 |
 | 컴플라이언스 보고 | — | `/v1/reports/{pipa,eu-ai-act,owasp-llm-2026,owasp-asi-2026,nist-ai-rmf}` | 통제 카탈로그 `controls/*.yaml` + 매니페스트 standards 렌더. 법률 판단 아님 |
 | 자체 점검 | — | `/v1/governance:assess` + worker 주기 | D10·X03·X08~X10 이 보존 기간·통제 매핑·원장 무결성·관측·사건 대응을 점검 |

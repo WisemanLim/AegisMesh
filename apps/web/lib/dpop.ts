@@ -1,7 +1,7 @@
 // DPoP 소유 증명 (RFC 9449) — 콘솔 서버가 세션마다 P-256 키를 만들어 API 세션을 그 키에 묶는다 (SCR-B02 · FR-D5-03).
 // 개인키는 봉인(AES-256-GCM) 쿠키로만 오가고 브라우저 JS·API 는 볼 수 없다. API 호출마다 htm·htu·iat·jti·ath 를 서명한 새 증명.
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, createPrivateKey, generateKeyPairSync, randomBytes, randomUUID, sign, type JsonWebKey } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createPrivateKey, generateKeyPairSync, randomBytes, randomUUID, sign, type webcrypto } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -55,12 +55,12 @@ export function unseal<T = any>(s: string | undefined): T | null {
   }
 }
 
-export function newKey(): JsonWebKey {
+export function newKey(): webcrypto.JsonWebKey {
   return generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
 }
 
 /** htu = API 절대 URL(쿼리 제외). token 이 있으면 ath 를 넣는다. */
-export function proof(jwk: JsonWebKey, method: string, url: string, token?: string | null): string {
+export function proof(jwk: webcrypto.JsonWebKey, method: string, url: string, token?: string | null): string {
   const pub = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
   const head = b64u(Buffer.from(JSON.stringify({ typ: "dpop+jwt", alg: "ES256", jwk: pub })));
   const htu = url.split("?")[0].split("#")[0];

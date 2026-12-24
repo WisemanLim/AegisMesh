@@ -1,7 +1,7 @@
 // 서버 전용 API 클라이언트 — 서버 컴포넌트·서버 액션에서만 호출한다(브라우저 → API 직접 호출 없음, CORS 불필요).
 // 로그인 세션 토큰은 httpOnly 쿠키에만 두고, 여기서 Authorization 으로 옮겨 싣는다(브라우저 JS 는 토큰을 볼 수 없다).
 import "server-only";
-import type { JsonWebKey } from "node:crypto";
+import type { webcrypto } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import https from "node:https";
 import { cookies, headers as reqHeaders } from "next/headers";
@@ -65,12 +65,12 @@ async function clientHeaders(): Promise<Record<string, string>> {
 }
 
 /** API 호출 헤더 — 세션 토큰 · 테넌트 범위 · DPoP 증명(세션이 키에 묶였으면) · 브라우저 IP·UA. dpopKey 는 로그인 계열(토큰 전) 요청용. */
-export async function authHeaders(method: string, path: string, token?: string | null, dpopKey?: JsonWebKey | null): Promise<Record<string, string>> {
+export async function authHeaders(method: string, path: string, token?: string | null, dpopKey?: webcrypto.JsonWebKey | null): Promise<Record<string, string>> {
   const jar = await cookies();
   let tok = token === undefined ? jar.get(SESSION_COOKIE)?.value : token;
   const tenant = jar.get(TENANT_COOKIE)?.value;
   const sealed = token === undefined ? jar.get(DPOP_COOKIE)?.value : undefined;
-  const key = dpopKey ?? (tok && sealed ? unseal<JsonWebKey>(sealed) : null);
+  const key = dpopKey ?? (tok && sealed ? unseal<webcrypto.JsonWebKey>(sealed) : null);
   // 묶인 세션인데 키를 못 열면(콘솔 재기동·봉인 키 변경) 토큰을 싣지 않는다 — 증명 없는 바인딩 토큰은 API 가 탈취로 보고 전체 폐기한다
   if (tok && sealed && !key) tok = undefined;
   return {
@@ -82,7 +82,7 @@ export async function authHeaders(method: string, path: string, token?: string |
 }
 
 /** token: 생략 = 세션 쿠키, null = 익명(로그인·부트스트랩). dpopKey: 로그인·2단계·SSO 콜백에서 새 세션을 묶을 키. */
-export async function api<T = any>(path: string, init: RequestInit & { token?: string | null; dpopKey?: JsonWebKey | null } = {}): Promise<T> {
+export async function api<T = any>(path: string, init: RequestInit & { token?: string | null; dpopKey?: webcrypto.JsonWebKey | null } = {}): Promise<T> {
   const { token, headers, dpopKey, ...rest } = init;
   const res = await apiFetch(`${BASE}${path}`, {
     cache: "no-store",

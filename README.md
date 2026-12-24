@@ -80,7 +80,7 @@ infra/ (10차)              injguard(주입 모델) · gvisor/broker.py · extmc
 | worker | — | 상시 점검·레드팀·거버넌스·신원 회전·테넌트 격리 시험 `python -m app.worker` |
 | otel-collector | 내부 4317/4318 | `otel/opentelemetry-collector-contrib:0.162.0`, 마스킹 후 debug 내보내기 |
 | db (prod) | 내부 5432 | 헬스체크 `pg_isready`, 앱은 `aegis_app` 역할로 RLS 적용 |
-| e2e (local `e2e` 프로파일) | — (콘솔 네트워크 공유) | `infra/e2e` = Playwright 1.55 + Python + axe-core 4.10 — `make e2e-passkey`·`make e2e-a11y` 1회 실행 |
+| e2e (local `e2e` 프로파일) | — (콘솔 네트워크 공유) | `infra/e2e` = Playwright 1.66 + Python + axe-core 4.10 — `make e2e-passkey`·`make e2e-a11y` 1회 실행 |
 | keycloak (local `idp` 프로파일) | `127.0.0.1:8080` | 조직 SSO 시험 IdP — `make idp-up` (렐름 aegis, 클라이언트 aegismesh-console, LoA pwd/mfa) |
 | bao (local `bao` 프로파일) | `127.0.0.1:8210` (`BAO_PORT`) | OpenBao 2.4.1 dev 서버 — `make bao-up` 이 정책·토큰 역할·브로커 토큰을 만들고 api·worker 를 OpenBao 임대로 재기동 (8200 은 다른 프로세스가 쓸 수 있어 8210) |
 | bao-server (local `bao-server` 프로파일) | `127.0.0.1:8210` (`BAO_PORT`, bao 와 둘 중 하나) | OpenBao 2.4.1 운영형 리허설 — raft 저장(`baodata`)·설정 선언 감사 장치(`baoaudit`)·수동 봉인 해제 · `make bao-up MODE=server` · `make bao-unseal` |
@@ -529,7 +529,7 @@ POST /v1/judge:batch {"gate":"output","target":"agent.garam.example","request":{
 | prod 에서 탈취 토큰 재사용이 500, 폐기도 롤백 | 인증 단계(범위 설정 전) 기록이 PG RLS 에 막힘 | 탈취·이상 세션 대응은 시스템 범위(`*`)로 기록 |
 | `/profiles/{id}:compare` 404 | GET `/profiles/{id}` 가 먼저 잡음 | `/profiles/{id}/compare` |
 | 만료 승인 결정 409 뒤 상태가 pending | 자동 거절이 오류와 함께 롤백 | 거절을 커밋한 뒤 409 |
-| Playwright Python 이미지에서 `No module named 'playwright'` | 공식 이미지는 브라우저만 | `infra/e2e` 이미지(빌드 때 `pip install playwright==1.55.0`) |
+| Playwright Python 이미지에서 `No module named 'playwright'` | 공식 이미지는 브라우저만 | `infra/e2e` 이미지(빌드 때 `pip install playwright==1.66.1`) |
 | curl 로 받은 토큰을 Python 으로 쓰면 재인증 요구 | 묶이지 않은 API 세션까지 UA(기기) 비교 | 기기 비교는 DPoP 로 묶인 콘솔 세션만 |
 
 ## 결정·가정 (2026-10-08, 1~9차 실행)
