@@ -5,7 +5,7 @@
 //   node scripts/i18n-codemod.mjs [--dry]
 import fs from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";   // typescript 7 은 createSourceFile 등 기존 컴파일러 API 를 내보내지 않는다
 
 const DRY = process.argv.includes("--dry");
 const HAN = /[가-힣]/;

@@ -2,7 +2,7 @@
 // LX 는 문자열만 카탈로그로 번역하고(없으면 그대로), 숫자·요소·ID 는 손대지 않는다. lang 은 1단계에서 확보된 범위를 쓴다.
 import fs from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";   // typescript 7 은 createSourceFile 등 기존 컴파일러 API 를 내보내지 않는다
 
 const files = [];
 for (const d of ["app", "components"]) (function walk(p) {
