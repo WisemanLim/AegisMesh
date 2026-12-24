@@ -1,7 +1,7 @@
 # aegismesh — python-fastapi (multi-stage: dev = local 모드, runtime = prod 모드)
 # 고정 판(Epic 54·55·58) — 이미지에 굽는 외부 참조 데이터. `make pins-refresh` 가 다음 판을 정해 이 세 줄을 고친다(그 뒤 재빌드)
-ARG DBIP_MONTH=2026-10
-ARG DBIP_SHA256=c839d407f85a1e0bddba354cef16b2c398182d1c34ed8d985555dce134b36b14
+ARG DBIP_MONTH=2026-12
+ARG DBIP_SHA256=9d04994aff5295a26485012de9ef78510b62d2855f23b770f6934235afc12ae4
 ARG FIDO_MDS_SNAPSHOT=2026-10
 # L2 격리(Epic 65) — gVisor 고정 판. 아키텍처별 묶음 sha256 (게시된 sha512 로 확인한 뒤 고정)
 ARG GVISOR_RELEASE=20260928.0
