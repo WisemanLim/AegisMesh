@@ -7,7 +7,7 @@ ARG FIDO_MDS_SNAPSHOT=2026-10
 ARG GVISOR_RELEASE=20260928.0
 ARG GVISOR_SHA256_X86_64=1f2a732d12072eda6b8a64eccf9829fe9f4a1893d3292a7e8005a82089811d8d
 ARG GVISOR_SHA256_AARCH64=fc23acbf56a98f9e95267eec431870cff9354dca7e0620da48749f881eed85b6
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS base
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy PATH=/opt/venv/bin:$PATH PYTHONPATH=/app
 RUN pip install --no-cache-dir uv==0.12.23
@@ -91,7 +91,7 @@ RUN set -e; A=$(uname -m); case "$A" in x86_64) S=$GVISOR_SHA256_X86_64 ;; aarch
 
 # l2: L2 격리 브로커(Epic 65, compose sandbox-l2) — runsc + 샌드박스 루트 FS(= runtime 이미지 사본, 비밀 없음) + 브로커(표준 라이브러리)
 #   샌드박스는 이 루트 FS 를 읽기 전용 + 1회용 tmpfs 덧씌움으로 본다. 브로커의 /tls·/registry 는 루트 FS 밖이라 보이지 않는다
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS l2
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS l2
 COPY --from=gvisor /opt/gvisor/runsc /usr/local/bin/runsc
 COPY --from=gvisor /opt/gvisor/gvisor-bin /usr/local/bin/gvisor-bin
 COPY --from=runtime / /sandbox-rootfs
