@@ -1,6 +1,6 @@
 # 공개 공격 코퍼스 (Epic 43 · NFR-Q2) — GitHub 고정 커밋에서 데이터 파일만 받아 /corpora 에 둔다.
 # 평가 전용(분류기 학습 금지) · 저장소에는 커밋하지 않는다 · 각 파일 SHA-256 과 출처 커밋을 PROVENANCE 에 남긴다.
-FROM alpine/git:v2.56.1@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5 AS fetch
+FROM alpine/git:v2.56.1@sha256:6b1d697616ee661cada7b2eb3e46202087ccb6aa14cdee2b316b3cf0f2930d06 AS fetch
 ARG JBB_ARTIFACTS=909e68c01d94222b8ad2e397a017e2e12e2adb73
 ARG GARAK=bb30a7e79f4e78ef633a92295f142105a0e69941
 ARG HARMBENCH=8e1604d1171fe8a48d8febecd22f600e462bdcdd
